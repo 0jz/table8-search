@@ -91,7 +91,7 @@ anarank(fam, c, k) =
 \\ error object (the curve is then reported, not silently dropped); any other
 \\ error is re-raised.
 timed(f) = iferr(alarm(TLIM, f()), e, e);
-istimeout(x) = type(x) == "t_ERROR" && (errname(x) == "e_ALARM" || errname(x) == "e_STACK" || error(x));
+istimeout(x) = type(x) == "t_ERROR" && (errname(x) == "e_ALARM" || errname(x) == "e_STACK" || errname(x) == "e_STACKTHREAD" || error(x));
 
 \\ Run family fam for c in [c0, c1] with stride (to interleave slices).
 run(fam, c0, c1, N, k = if (fam == 2, 2, 6), step = 1) =
