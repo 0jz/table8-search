@@ -100,6 +100,7 @@ run(fam, c0, c1, N, k = if (fam == 2, 2, 6), step = 1) =
   forstep (c = c0, c1, step,
     if (fam == 1 && c == 0, next);           \\ y=0 gives x^3=-k
     if (fam == 11 && c == 1, next);          \\ d=0 gives x^3=-k
+    my(t0 = getwalltime());
     res = timed(() -> curve(fam, c, N, k));
     if (istimeout(res), print("TIMEOUT fam=", fam, " c=", c, " (", errname(res), ")"); tmo++; next);
     if (res[1] < res[2],
@@ -114,7 +115,9 @@ run(fam, c0, c1, N, k = if (fam == 2, 2, 6), step = 1) =
         print("RANKUNK fam=", fam, " c=", c, " rank ", res[1], "-", res[2],
               if (istimeout(a), Str(" (analytic: ", errname(a), ")"), Str(" (analytic rank ", a[1], ")"))); unk++));
     if (res[4] < N, print("NREDUCED fam=", fam, " c=", c, " N=", res[4]));
-    for (i = 1, #res[3], print("FOUND fam=", fam, " c=", c, " [x,y,z]=", res[3][i]); hits++));
+    for (i = 1, #res[3], print("FOUND fam=", fam, " c=", c, " [x,y,z]=", res[3][i]); hits++);
+    print("CDONE fam=", fam, " c=", c, " rank ", res[1], "-", res[2], " N=", res[4],
+          " secs=", (getwalltime() - t0) \ 1000));
   print("FAMDONE fam=", fam, " c=[", c0, ",", c1, "] step=", step, " N=", N, " k=", k,
         " hits=", hits, " rankan=", an, " rankunk=", unk, " timeout=", tmo);
   hits;

@@ -85,7 +85,7 @@ jobs:
           merge-multiple: true
       - run: |
           cat outs/*.txt > curves_all.txt
-          echo "worker-family runs done: $(grep -c '^FAMDONE' curves_all.txt)"
+          echo "worker-family runs done: $(grep -c '^FAMDONE' curves_all.txt), curves done: $(grep -c '^CDONE' curves_all.txt)"
           grep '^FAMDONE' curves_all.txt | sort -V
           echo "--- found / timeouts / errors ---"
           grep -E 'FOUND|TIMEOUT|BUG|\*\*\*' curves_all.txt | grep -v 'new maximum stack size' || echo "none"
