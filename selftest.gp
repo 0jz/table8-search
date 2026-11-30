@@ -21,7 +21,7 @@ b2(x,k) =
   my(R = x^2 - 4*x^3 - 4*k, s, L = List());
   if (R < 0, return([]));
   s = sqrtint(R);
-  for (y = -s, s, if (y, for (z = 0, s,
+  for (y = -s - abs(x), s + abs(x), if (y, for (z = 0, s,
     if (ev2(x,y,z,k) == 0, listput(L,[x,y,z])))));
   Vec(Set(L));
 }
