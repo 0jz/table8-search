@@ -65,7 +65,7 @@ jobs:
       - run: |
           cat outs/*.txt > all.txt
           echo "slices done: $(grep -c '^DONE' all.txt)"
-          grep '^DONE' all.txt | sort -t= -k2 -n
+          grep '^DONE' all.txt | sort -V
           echo "--- hits / degenerate / errors ---"
           grep -E 'SOL|DEGEN|BUG|\*\*\*' all.txt || echo "none"
       - uses: actions/upload-artifact@v4
