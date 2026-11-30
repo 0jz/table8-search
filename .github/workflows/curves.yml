@@ -1,0 +1,96 @@
+name: table8-curves
+
+on:
+  workflow_dispatch:
+    inputs:
+      fams:
+        description: "Families to run (space separated: 1 11 2 3)"
+        default: "1 11 2 3"
+      C0:
+        description: "First c"
+        default: "0"
+      C:
+        description: "Last c"
+        default: "1200"
+      N:
+        description: "Coefficient box [-N, N] on saturated generators"
+        default: "8"
+      EFF:
+        description: "ellrank effort"
+        default: "1"
+      TLIM:
+        description: "Seconds per curve before TIMEOUT"
+        default: "900"
+      jobs:
+        description: "Parallel runner jobs (each runs 4 gp workers; c is interleaved across workers)"
+        default: "20"
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q pari-gp
+      - name: Self-test
+        run: |
+          printf 'default(parisizemax,10^9)\nread("t8test.gp")\nquit\n' | gp -q | tee t8test.txt
+          grep -q '^T8TEST OK' t8test.txt
+      - id: m
+        run: echo "matrix=$(python3 -c "print(list(range(${{ inputs.jobs }})))")" >> "$GITHUB_OUTPUT"
+
+  search:
+    needs: selftest
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.selftest.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q pari-gp
+      - name: Search
+        run: |
+          W=4; G=$(( ${{ inputs.jobs }} * W ))
+          for w in $(seq 0 $((W-1))); do
+            T=$(( ${{ matrix.job }} * W + w ))
+            {
+              echo 'default(parisizemax,2*10^9)'
+              echo 'read("t8.gp")'
+              echo 'EFF=${{ inputs.EFF }}; TLIM=${{ inputs.TLIM }};'
+              for f in ${{ inputs.fams }}; do
+                echo "run($f, ${{ inputs.C0 }} + $T, ${{ inputs.C }}, ${{ inputs.N }}, if($f==2,2,6), $G)"
+              done
+              echo 'quit'
+            } | timeout 340m gp -q > cout_$T.txt 2>&1 &   # stop before the job limit so logs upload
+          done
+          wait || true
+          cat cout_*.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cout-${{ matrix.job }}
+          path: cout_*.txt
+
+  summary:
+    needs: search
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: outs
+          merge-multiple: true
+      - run: |
+          cat outs/*.txt > curves_all.txt
+          echo "worker-family runs done: $(grep -c '^FAMDONE' curves_all.txt)"
+          grep '^FAMDONE' curves_all.txt | sort -V
+          echo "--- found / timeouts / errors ---"
+          grep -E 'FOUND|TIMEOUT|BUG|\*\*\*' curves_all.txt | grep -v 'new maximum stack size' || echo "none"
+          echo "--- rank undetermined: $(grep -c '^RANKUNK' curves_all.txt), N reduced: $(grep -c '^NREDUCED' curves_all.txt)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: curves_all
+          path: curves_all.txt
