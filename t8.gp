@@ -56,11 +56,11 @@ alltors(E) =
 MAXCOMB = 200000;  \\ cap on (2N+1)^rank; N is lowered for high rank (printed)
 
 \\ Search one curve. X = extra points (e.g. a Heegner point).
-\ Returns [rank lower, rank upper, list of solutions, N used].
+\\ Returns [rank lower, rank upper, list of solutions, N used].
 curve(fam, c, N, k, X = []) =
 {
   my(E = ellinit(famcurve(fam, c, k)), R, G, T, r, s, sols = List(), seen = Map());
-  if (E.disc == 0, return([0, 0, [], N]));    \ singular: k or c degenerate
+  if (E.disc == 0, return([0, 0, [], N]));    \\ singular: k or c degenerate
   R = ellrank(E, EFF);
   G = concat(R[4], X);
   for (i = 1, #G, if (!ellisoncurve(E, G[i]), error("BUG point not on curve ", G[i])));
@@ -79,8 +79,8 @@ curve(fam, c, N, k, X = []) =
   [R[1], R[2], Vec(sols), N];
 }
 
-\ Analytic rank (numerical L-series) and, if it is 1, a Heegner generator.
-\ Analytic rank 0 or 1 equals the rank (Gross-Zagier, Kolyvagin).
+\\ Analytic rank (numerical L-series) and, if it is 1, a Heegner generator.
+\\ Analytic rank 0 or 1 equals the rank (Gross-Zagier, Kolyvagin).
 anarank(fam, c, k) =
 {
   my(E = ellinit(famcurve(fam, c, k)), a = ellanalyticrank(E)[1]);
@@ -90,13 +90,13 @@ anarank(fam, c, k) =
 timed(f) = iferr(alarm(TLIM, f()), e, e);
 istimeout(x) = type(x) == "t_ERROR" && (errname(x) == "e_ALARM" || error(x));
 
-\ Run family fam for c in [c0, c1] with stride (to interleave slices).
+\\ Run family fam for c in [c0, c1] with stride (to interleave slices).
 run(fam, c0, c1, N, k = if (fam == 2, 2, 6), step = 1) =
 {
   my(hits = 0, unk = 0, tmo = 0, an = 0, res, a, res2);
   forstep (c = c0, c1, step,
-    if (fam == 1 && c == 0, next);           \ y=0 gives x^3=-k
-    if (fam == 11 && c == 1, next);          \ d=0 gives x^3=-k
+    if (fam == 1 && c == 0, next);           \\ y=0 gives x^3=-k
+    if (fam == 11 && c == 1, next);          \\ d=0 gives x^3=-k
     res = timed(() -> curve(fam, c, N, k));
     if (istimeout(res), print("TIMEOUT fam=", fam, " c=", c); tmo++; next);
     if (res[1] < res[2],
