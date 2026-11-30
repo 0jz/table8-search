@@ -83,12 +83,15 @@ curve(fam, c, N, k, X = []) =
 \\ Analytic rank 0 or 1 equals the rank (Gross-Zagier, Kolyvagin).
 anarank(fam, c, k) =
 {
-  my(E = ellinit(famcurve(fam, c, k)), a = ellanalyticrank(E)[1]);
+  my(E = ellinit(famcurve(fam, c, k)), a = ellanalyticrank(ellminimalmodel(E))[1]);
   [a, if (a == 1, ellheegner(E), 0)];
 }
 
+\\ Runs f() with the time limit. Timeouts and stack overflows come back as an
+\\ error object (the curve is then reported, not silently dropped); any other
+\\ error is re-raised.
 timed(f) = iferr(alarm(TLIM, f()), e, e);
-istimeout(x) = type(x) == "t_ERROR" && (errname(x) == "e_ALARM" || error(x));
+istimeout(x) = type(x) == "t_ERROR" && (errname(x) == "e_ALARM" || errname(x) == "e_STACK" || error(x));
 
 \\ Run family fam for c in [c0, c1] with stride (to interleave slices).
 run(fam, c0, c1, N, k = if (fam == 2, 2, 6), step = 1) =
@@ -98,7 +101,7 @@ run(fam, c0, c1, N, k = if (fam == 2, 2, 6), step = 1) =
     if (fam == 1 && c == 0, next);           \\ y=0 gives x^3=-k
     if (fam == 11 && c == 1, next);          \\ d=0 gives x^3=-k
     res = timed(() -> curve(fam, c, N, k));
-    if (istimeout(res), print("TIMEOUT fam=", fam, " c=", c); tmo++; next);
+    if (istimeout(res), print("TIMEOUT fam=", fam, " c=", c, " (", errname(res), ")"); tmo++; next);
     if (res[1] < res[2],
       a = timed(() -> anarank(fam, c, k));
       if (!istimeout(a) && a[1] <= 1 && a[1] >= res[1],
@@ -109,7 +112,7 @@ run(fam, c0, c1, N, k = if (fam == 2, 2, 6), step = 1) =
       if (res[1] == res[2],
         print("RANKAN fam=", fam, " c=", c, " analytic rank ", a[1]); an++,
         print("RANKUNK fam=", fam, " c=", c, " rank ", res[1], "-", res[2],
-              if (istimeout(a), " (analytic: timeout)", Str(" (analytic rank ", a[1], ")"))); unk++));
+              if (istimeout(a), Str(" (analytic: ", errname(a), ")"), Str(" (analytic rank ", a[1], ")"))); unk++));
     if (res[4] < N, print("NREDUCED fam=", fam, " c=", c, " N=", res[4]));
     for (i = 1, #res[3], print("FOUND fam=", fam, " c=", c, " [x,y,z]=", res[3][i]); hits++));
   print("FAMDONE fam=", fam, " c=[", c0, ",", c1, "] step=", step, " N=", N, " k=", k,

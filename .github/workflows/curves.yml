@@ -57,7 +57,7 @@ jobs:
           for w in $(seq 0 $((W-1))); do
             T=$(( ${{ matrix.job }} * W + w ))
             {
-              echo 'default(parisizemax,2*10^9)'
+              echo 'default(parisizemax,3*10^9)'
               echo 'read("t8.gp")'
               echo 'EFF=${{ inputs.EFF }}; TLIM=${{ inputs.TLIM }};'
               for f in ${{ inputs.fams }}; do
