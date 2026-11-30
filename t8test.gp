@@ -23,4 +23,8 @@ has(3,  2, 216, [-5,2,7]);
     print("FAIL rank-0 torsion: got ", res[3]); bad++);
 }
 
+\ Exercise the analytic-rank fallback on curves ellrank leaves at rank 0-2.
+run(3, 11, 13, 8, 6, 2);
+run(2, 48, 48, 8, 2, 1);
+
 print(if (bad, "T8TEST FAILED: ", "T8TEST OK: "), bad, " failures");

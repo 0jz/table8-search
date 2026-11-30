@@ -55,13 +55,15 @@ alltors(E) =
 
 MAXCOMB = 200000;  \\ cap on (2N+1)^rank; N is lowered for high rank (printed)
 
-\\ Search one curve. Returns [rank lower, rank upper, list of solutions, N used].
-curve(fam, c, N, k) =
+\\ Search one curve. X = extra points (e.g. a Heegner point).
+\ Returns [rank lower, rank upper, list of solutions, N used].
+curve(fam, c, N, k, X = []) =
 {
   my(E = ellinit(famcurve(fam, c, k)), R, G, T, r, s, sols = List(), seen = Map());
-  if (E.disc == 0, return([0, 0, [], N]));    \\ singular: k or c degenerate
+  if (E.disc == 0, return([0, 0, [], N]));    \ singular: k or c degenerate
   R = ellrank(E, EFF);
-  G = R[4];
+  G = concat(R[4], X);
+  for (i = 1, #G, if (!ellisoncurve(E, G[i]), error("BUG point not on curve ", G[i])));
   if (#G, G = ellsaturation(E, G, 100));
   T = alltors(E);
   r = #G;
@@ -77,22 +79,40 @@ curve(fam, c, N, k) =
   [R[1], R[2], Vec(sols), N];
 }
 
-\\ Run family fam for c in [c0, c1] with stride (to interleave slices).
+\ Analytic rank (numerical L-series) and, if it is 1, a Heegner generator.
+\ Analytic rank 0 or 1 equals the rank (Gross-Zagier, Kolyvagin).
+anarank(fam, c, k) =
+{
+  my(E = ellinit(famcurve(fam, c, k)), a = ellanalyticrank(E)[1]);
+  [a, if (a == 1, ellheegner(E), 0)];
+}
+
+timed(f) = iferr(alarm(TLIM, f()), e, e);
+istimeout(x) = type(x) == "t_ERROR" && (errname(x) == "e_ALARM" || error(x));
+
+\ Run family fam for c in [c0, c1] with stride (to interleave slices).
 run(fam, c0, c1, N, k = if (fam == 2, 2, 6), step = 1) =
 {
-  my(hits = 0, unk = 0, tmo = 0, res);
+  my(hits = 0, unk = 0, tmo = 0, an = 0, res, a, res2);
   forstep (c = c0, c1, step,
-    if (fam == 1 && c == 0, next);           \\ y=0 gives x^3=-k
-    if (fam == 11 && c == 1, next);          \\ d=0 gives x^3=-k
-    res = iferr(alarm(TLIM, curve(fam, c, N, k)), err, err);
-    if (type(res) == "t_ERROR",
-      if (errname(res) == "e_ALARM",
-        print("TIMEOUT fam=", fam, " c=", c); tmo++; next,
-        error(res)));
+    if (fam == 1 && c == 0, next);           \ y=0 gives x^3=-k
+    if (fam == 11 && c == 1, next);          \ d=0 gives x^3=-k
+    res = timed(() -> curve(fam, c, N, k));
+    if (istimeout(res), print("TIMEOUT fam=", fam, " c=", c); tmo++; next);
+    if (res[1] < res[2],
+      a = timed(() -> anarank(fam, c, k));
+      if (!istimeout(a) && a[1] <= 1 && a[1] >= res[1],
+        if (a[1] == 1 && res[1] == 0,
+          res2 = timed(() -> curve(fam, c, N, k, [a[2]]));
+          if (!istimeout(res2), res = res2; res[1] = 1; res[2] = 1),
+          res[1] = a[1]; res[2] = a[1]));
+      if (res[1] == res[2],
+        print("RANKAN fam=", fam, " c=", c, " analytic rank ", a[1]); an++,
+        print("RANKUNK fam=", fam, " c=", c, " rank ", res[1], "-", res[2],
+              if (istimeout(a), " (analytic: timeout)", Str(" (analytic rank ", a[1], ")"))); unk++));
     if (res[4] < N, print("NREDUCED fam=", fam, " c=", c, " N=", res[4]));
-    if (res[1] < res[2], print("RANKUNK fam=", fam, " c=", c, " rank ", res[1], "-", res[2]); unk++);
     for (i = 1, #res[3], print("FOUND fam=", fam, " c=", c, " [x,y,z]=", res[3][i]); hits++));
   print("FAMDONE fam=", fam, " c=[", c0, ",", c1, "] step=", step, " N=", N, " k=", k,
-        " hits=", hits, " rankunk=", unk, " timeout=", tmo);
+        " hits=", hits, " rankan=", an, " rankunk=", unk, " timeout=", tmo);
   hits;
 }
