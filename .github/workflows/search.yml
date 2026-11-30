@@ -1,0 +1,74 @@
+name: table8-search
+
+on:
+  workflow_dispatch:
+    inputs:
+      X:
+        description: "Search |x| <= X"
+        default: "10000000"
+      jobs:
+        description: "Parallel runner jobs (each runs 4 gp workers)"
+        default: "20"
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q pari-gp
+      - name: Self-test
+        run: |
+          echo 'print(version())' | gp -q
+          printf 'default(parisizemax,10^9)\nread("selftest.gp")\nquit\n' | gp -q | tee selftest.txt
+          grep -q '^SELFTEST OK' selftest.txt
+      - id: m
+        run: echo "matrix=$(python3 -c "print(list(range(${{ inputs.jobs }})))")" >> "$GITHUB_OUTPUT"
+
+  search:
+    needs: selftest
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.selftest.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q pari-gp
+      - name: Search
+        run: |
+          W=4; G=$(( ${{ inputs.jobs }} * W )); X=${{ inputs.X }}
+          for w in $(seq 0 $((W-1))); do
+            T=$(( ${{ matrix.job }} * W + w ))
+            printf 'default(parisizemax,10^9)\nT=%d;G=%d;X=%d;\nread("task.gp")\n' $T $G $X | gp -q > out_$T.txt 2>&1 &
+          done
+          wait
+          cat out_*.txt
+          test "$(grep -c '^DONE' out_*.txt | awk -F: '{s+=$2} END {print s}')" -eq $W
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out-${{ matrix.job }}
+          path: out_*.txt
+
+  summary:
+    needs: search
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: outs
+          merge-multiple: true
+      - run: |
+          cat outs/*.txt > all.txt
+          echo "slices done: $(grep -c '^DONE' all.txt)"
+          grep '^DONE' all.txt | sort -t= -k2 -n
+          echo "--- hits / degenerate / errors ---"
+          grep -E 'SOL|DEGEN|BUG|\*\*\*' all.txt || echo "none"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: all
+          path: all.txt
